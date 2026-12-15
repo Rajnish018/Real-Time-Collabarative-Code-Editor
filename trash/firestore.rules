@@ -1,0 +1,405 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFilePath(p) {
+      return p is string
+        && p.size() >= 1
+        && p.size() <= 240
+        && p.matches('^[a-zA-Z0-9._\\-/]+$')
+        && !p.matches('.*\\.\\..*')
+        && !p.matches('^/.*')
+        && !p.matches('.*/$');
+    }
+
+    function isValidPos(n, maxVal) {
+      return n is int && n >= 1 && n <= maxVal;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // === Validation Blueprints (Anti-Update-Gap) ===
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'bio', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('role' in data) || (data.role is string && data.role.size() <= 60))
+        && (!('bio' in data) || (data.bio is string && data.bio.size() <= 500))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'passcodeHash', 'passcodeUpdatedAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 200))
+        && (!('passcodeUpdatedAt' in data) || data.passcodeUpdatedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll(['roomId', 'name', 'ownerId', 'ownerName', 'code', 'language', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'roomId',
+          'name',
+          'ownerId',
+          'ownerName',
+          'code',
+          'language',
+          'template',
+          'status',
+          'themeMode',
+          'themePalette',
+          'passwordHash',
+          'allowDownload',
+          'resumedFrom',
+          'lastEditedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.roomId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && isValidId(data.ownerId)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100
+        && data.code is string && data.code.size() <= 200000
+        && data.language is string && data.language in ['javascript', 'typescript', 'python', 'c', 'cpp', 'java', 'html', 'css', 'json']
+        && (!('template' in data) || (data.template is string && data.template in ['react', 'vite-react', 'nextjs', 'html', 'vanilla', 'nodejs', 'python', 'cpp', 'c', 'java']))
+        && data.status is string && data.status in ['active', 'paused', 'disabled', 'archived']
+        && (!('themeMode' in data) || (data.themeMode is string && data.themeMode in ['light', 'dark']))
+        && (!('themePalette' in data) || (data.themePalette is string && data.themePalette in ['blue', 'emerald', 'violet', 'amber', 'rose', 'cyan']))
+        && (!('passwordHash' in data) || (data.passwordHash is string && data.passwordHash.size() <= 200))
+        && (!('allowDownload' in data) || data.allowDownload is bool)
+        && (!('resumedFrom' in data) || isValidId(data.resumedFrom))
+        && (!('lastEditedBy' in data) || isValidId(data.lastEditedBy))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomFile(data) {
+      return data.keys().hasAll(['fileId', 'path', 'kind', 'content', 'language', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fileId', 'path', 'kind', 'content', 'language', 'createdBy', 'lastEditedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.fileId)
+        && isValidFilePath(data.path)
+        && data.kind is string && data.kind in ['file', 'folder']
+        && data.content is string && data.content.size() <= 200000
+        && data.language is string && data.language in ['javascript', 'typescript', 'jsx', 'tsx', 'python', 'c', 'cpp', 'java', 'html', 'css', 'json', 'markdown']
+        && isValidId(data.createdBy)
+        && (!('lastEditedBy' in data) || isValidId(data.lastEditedBy))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomMember(data) {
+      return data.keys().hasAll(['uid', 'name', 'isHost', 'joinedAt', 'lastActiveAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'name',
+          'photoURL',
+          'color',
+          'isHost',
+          'activeFileId',
+          'activeFilePath',
+          'cursorLine',
+          'cursorColumn',
+          'selectionStartLine',
+          'selectionStartColumn',
+          'selectionEndLine',
+          'selectionEndColumn',
+          'joinedAt',
+          'lastActiveAt'
+        ])
+        && isValidId(data.uid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('color' in data) || (data.color is string && data.color.size() <= 20 && data.color.matches('^#[0-9a-fA-F]{6}$')))
+        && data.isHost is bool
+        && (!('activeFileId' in data) || isValidId(data.activeFileId))
+        && (!('activeFilePath' in data) || isValidFilePath(data.activeFilePath))
+        && (!('cursorLine' in data) || isValidPos(data.cursorLine, 1000000))
+        && (!('cursorColumn' in data) || isValidPos(data.cursorColumn, 100000))
+        && (!('selectionStartLine' in data) || isValidPos(data.selectionStartLine, 1000000))
+        && (!('selectionStartColumn' in data) || isValidPos(data.selectionStartColumn, 100000))
+        && (!('selectionEndLine' in data) || isValidPos(data.selectionEndLine, 1000000))
+        && (!('selectionEndColumn' in data) || isValidPos(data.selectionEndColumn, 100000))
+        && data.joinedAt is timestamp
+        && data.lastActiveAt is timestamp;
+    }
+
+    function isValidRoomHistory(data) {
+      return data.keys().hasAll(['code', 'savedBy', 'savedByName', 'savedAt'])
+        && data.keys().hasOnly(['code', 'filePath', 'savedBy', 'savedByName', 'savedAt'])
+        && data.code is string && data.code.size() <= 200000
+        && (!('filePath' in data) || isValidFilePath(data.filePath))
+        && isValidId(data.savedBy)
+        && data.savedByName is string && data.savedByName.size() >= 1 && data.savedByName.size() <= 100
+        && data.savedAt is timestamp;
+    }
+
+    // === User Profiles (Split Collection PII Isolation) ===
+    match /users/{userId}/public/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && docId == 'profile';
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'profile'
+        && isOwner(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'role', 'bio', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/private/{docId} {
+      allow get: if isSignedIn() && isValidId(userId) && docId == 'info' && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'info'
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && docId == 'info'
+        && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'passcodeHash', 'passcodeUpdatedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // === Collaborative Coding Rooms ===
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && incoming().roomId == roomId
+        && incoming().ownerId == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (!('resumedFrom' in incoming()) || exists(/databases/$(database)/documents/rooms/$(incoming().resumedFrom)));
+      allow update: if isVerifiedUser()
+        && isValidId(roomId)
+        && isValidRoom(incoming())
+        && incoming().roomId == existing().roomId
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerName == existing().ownerName
+        && incoming().createdAt == existing().createdAt
+        && (!('template' in existing()) || ('template' in incoming() && incoming().template == existing().template))
+        && incoming().updatedAt == request.time
+        && existing().status != 'disabled'
+        && existing().status != 'archived'
+        && (
+          // Action 1: Owner edits code/language while active
+          (
+            existing().ownerId == request.auth.uid
+            && existing().status == 'active'
+            && incoming().status == 'active'
+            && (!('lastEditedBy' in incoming()) || incoming().lastEditedBy == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'language', 'lastEditedBy', 'updatedAt'])
+          ) ||
+          // Action 2: Registered member edits code/language while active
+          (
+            existing().status == 'active'
+            && incoming().status == 'active'
+            && (!('lastEditedBy' in incoming()) || incoming().lastEditedBy == request.auth.uid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'language', 'lastEditedBy', 'updatedAt'])
+            && exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          ) ||
+          // Action 3: Owner transitions room status (pause, resume, archive, disable)
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().status in ['active', 'paused', 'disabled', 'archived']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) ||
+          // Action 4: Owner updates room appearance (host-only light/dark mode or palette)
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['themeMode', 'themePalette', 'updatedAt'])
+          ) ||
+          // Action 5: Owner updates collaborator download permission
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['allowDownload', 'updatedAt'])
+          ) ||
+          // Action 6: Owner updates mandatory room password hash
+          (
+            existing().ownerId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['passwordHash', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+
+      // === Room Files Subcollection (Master Gate) ===
+      match /files/{fileId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(fileId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow list: if isSignedIn()
+          && isValidId(roomId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(fileId)
+          && isValidRoomFile(incoming())
+          && incoming().fileId == fileId
+          && incoming().createdBy == request.auth.uid
+          && (!('lastEditedBy' in incoming()) || incoming().lastEditedBy == request.auth.uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid
+            || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          );
+        allow update: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(fileId)
+          && isValidRoomFile(incoming())
+          && incoming().fileId == existing().fileId
+          && incoming().kind == existing().kind
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (!('lastEditedBy' in incoming()) || incoming().lastEditedBy == request.auth.uid)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['path', 'content', 'language', 'lastEditedBy', 'updatedAt'])
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid
+            || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          );
+        allow delete: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(fileId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid
+            || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          );
+      }
+
+      // === Room Members Subcollection (Master Gate) ===
+      match /members/{memberId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow list: if isSignedIn()
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isValidRoomMember(incoming())
+          && incoming().uid == request.auth.uid
+          && incoming().joinedAt == request.time
+          && incoming().lastActiveAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status in ['active', 'paused']
+          && incoming().isHost == (get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid);
+        allow update: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isValidRoomMember(incoming())
+          && incoming().uid == existing().uid
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().isHost == existing().isHost
+          && incoming().lastActiveAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status in ['active', 'paused']
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name',
+            'photoURL',
+            'color',
+            'activeFileId',
+            'activeFilePath',
+            'cursorLine',
+            'cursorColumn',
+            'selectionStartLine',
+            'selectionStartColumn',
+            'selectionEndLine',
+            'selectionEndColumn',
+            'lastActiveAt'
+          ]);
+        allow delete: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid;
+      }
+
+      // === Room History Subcollection (Master Gate) ===
+      match /history/{historyId} {
+        allow get: if isSignedIn()
+          && isValidId(roomId)
+          && isValidId(historyId)
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow list: if isSignedIn()
+          && exists(/databases/$(database)/documents/rooms/$(roomId));
+        allow create: if isVerifiedUser()
+          && isValidId(roomId)
+          && isValidId(historyId)
+          && isValidRoomHistory(incoming())
+          && incoming().savedBy == request.auth.uid
+          && incoming().savedAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'active'
+          && (
+            get(/databases/$(database)/documents/rooms/$(roomId)).data.ownerId == request.auth.uid
+            || exists(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid))
+          );
+        allow update, delete: if false;
+      }
+    }
+  }
+}

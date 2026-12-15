@@ -1,0 +1,406 @@
+{
+  "entities": {
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public display profile for a collaborator without PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in rooms and profile",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Avatar URL",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "description": "Developer role or title",
+          "maxLength": 60
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short developer bio",
+          "maxLength": 500
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update"
+        }
+      },
+      "required": ["uid", "displayName", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Owner-only private user account metadata including email PII",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User email address (PII)",
+          "maxLength": 254
+        },
+        "passcodeHash": {
+          "type": "string",
+          "description": "Salted PBKDF2-SHA256 hash of user's workspace security password",
+          "maxLength": 200
+        },
+        "passcodeUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace security password was last updated"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Collaborative coding room document",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Unique room identifier",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable room name",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room host",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Display name of the room host",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "code": {
+          "type": "string",
+          "description": "Legacy or primary shared source code in the room",
+          "maxLength": 200000
+        },
+        "language": {
+          "type": "string",
+          "description": "Editor language mode",
+          "enum": ["javascript", "typescript", "python", "c", "cpp", "java", "html", "css", "json"]
+        },
+        "template": {
+          "type": "string",
+          "description": "Project workspace template",
+          "enum": ["react", "vite-react", "nextjs", "html", "vanilla", "nodejs", "python", "cpp", "c", "java"]
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the room",
+          "enum": ["active", "paused", "disabled", "archived"]
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "Host-controlled light or dark appearance mode for the room",
+          "enum": ["light", "dark"]
+        },
+        "themePalette": {
+          "type": "string",
+          "description": "Host-controlled accent color palette for the room",
+          "enum": ["blue", "emerald", "violet", "amber", "rose", "cyan"]
+        },
+        "passwordHash": {
+          "type": "string",
+          "description": "Salted PBKDF2-SHA256 hash of the mandatory room access password",
+          "maxLength": 200
+        },
+        "allowDownload": {
+          "type": "boolean",
+          "description": "Host-controlled permission enabling collaborators to download shared project files"
+        },
+        "resumedFrom": {
+          "type": "string",
+          "description": "Optional previous roomId if resumed",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "description": "UID of last collaborator who updated the code",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "roomId",
+        "name",
+        "ownerId",
+        "ownerName",
+        "code",
+        "language",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomFile": {
+      "title": "RoomFile",
+      "description": "Virtual file or folder entry inside a collaborative project room",
+      "type": "object",
+      "properties": {
+        "fileId": {
+          "type": "string",
+          "description": "Unique identifier for the file or folder",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "path": {
+          "type": "string",
+          "description": "Relative POSIX project path without leading or trailing slashes",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^[a-zA-Z0-9._\\-/]+$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Entry type",
+          "enum": ["file", "folder"]
+        },
+        "content": {
+          "type": "string",
+          "description": "File text content (empty for folders)",
+          "maxLength": 200000
+        },
+        "language": {
+          "type": "string",
+          "description": "Monaco language identifier",
+          "enum": ["javascript", "typescript", "jsx", "tsx", "python", "c", "cpp", "java", "html", "css", "json", "markdown"]
+        },
+        "createdBy": {
+          "type": "string",
+          "description": "UID of the collaborator who created this entry",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lastEditedBy": {
+          "type": "string",
+          "description": "UID of the last collaborator who edited this entry",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "fileId",
+        "path",
+        "kind",
+        "content",
+        "language",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMember": {
+      "title": "RoomMember",
+      "description": "Active collaborator presence entry inside a room including active file, cursor, and selection",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the member",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the collaborator",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL",
+          "maxLength": 500
+        },
+        "color": {
+          "type": "string",
+          "description": "Collaborator hex accent color for cursors and avatars",
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "isHost": {
+          "type": "boolean",
+          "description": "Whether this member is the room owner"
+        },
+        "activeFileId": {
+          "type": "string",
+          "description": "File ID currently active in collaborator's editor",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activeFilePath": {
+          "type": "string",
+          "description": "File path currently active in collaborator's editor",
+          "maxLength": 240,
+          "pattern": "^[a-zA-Z0-9._\\-/]+$"
+        },
+        "cursorLine": {
+          "type": "integer",
+          "description": "1-based line number of collaborator cursor"
+        },
+        "cursorColumn": {
+          "type": "integer",
+          "description": "1-based column number of collaborator cursor"
+        },
+        "selectionStartLine": {
+          "type": "integer",
+          "description": "1-based start line of collaborator selection"
+        },
+        "selectionStartColumn": {
+          "type": "integer",
+          "description": "1-based start column of collaborator selection"
+        },
+        "selectionEndLine": {
+          "type": "integer",
+          "description": "1-based end line of collaborator selection"
+        },
+        "selectionEndColumn": {
+          "type": "integer",
+          "description": "1-based end column of collaborator selection"
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when member joined"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest heartbeat or edit"
+        }
+      },
+      "required": ["uid", "name", "isHost", "joinedAt", "lastActiveAt"]
+    },
+    "RoomHistoryEntry": {
+      "title": "RoomHistoryEntry",
+      "description": "Immutable code snapshot saved in a room's history subcollection",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Saved source code snapshot",
+          "maxLength": 200000
+        },
+        "filePath": {
+          "type": "string",
+          "description": "Optional file path for multi-file project snapshots",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^[a-zA-Z0-9._\\-/]+$"
+        },
+        "savedBy": {
+          "type": "string",
+          "description": "UID of the user who saved the snapshot",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "savedByName": {
+          "type": "string",
+          "description": "Display name of the user who saved the snapshot",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of snapshot"
+        }
+      },
+      "required": ["code", "savedBy", "savedByName", "savedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/public/{docId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public collaborator profile (display name, role, bio, avatar)"
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Owner-only private user PII (email, timestamps)"
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Collaborative coding rooms with shared project metadata and lifecycle status"
+    },
+    "/rooms/{roomId}/files/{fileId}": {
+      "schema": { "$ref": "#/entities/RoomFile" },
+      "description": "Virtual folders and files scoped to a collaborative coding room"
+    },
+    "/rooms/{roomId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/RoomMember" },
+      "description": "Collaborator presence records scoped to a room"
+    },
+    "/rooms/{roomId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/RoomHistoryEntry" },
+      "description": "Saved code snapshots for a room"
+    }
+  }
+}

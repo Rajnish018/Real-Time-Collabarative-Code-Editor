@@ -1,0 +1,187 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-text: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+}
+
+.dark {
+  --background: #020617;
+  --foreground: #f1f5f9;
+  --accent: #2563eb;
+  --accent-hover: #3b82f6;
+  --accent-text: #60a5fa;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+}
+
+:root[data-palette="emerald"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-text: #059669;
+  --accent-soft: rgba(5, 150, 105, 0.1);
+}
+.dark[data-palette="emerald"] {
+  --accent: #059669;
+  --accent-hover: #10b981;
+  --accent-text: #34d399;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+}
+
+:root[data-palette="violet"] {
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --accent-text: #7c3aed;
+  --accent-soft: rgba(124, 58, 237, 0.1);
+}
+.dark[data-palette="violet"] {
+  --accent: #7c3aed;
+  --accent-hover: #8b5cf6;
+  --accent-text: #a78bfa;
+  --accent-soft: rgba(139, 92, 246, 0.16);
+}
+
+:root[data-palette="amber"] {
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-text: #b45309;
+  --accent-soft: rgba(217, 119, 6, 0.1);
+}
+.dark[data-palette="amber"] {
+  --accent: #d97706;
+  --accent-hover: #f59e0b;
+  --accent-text: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+}
+
+:root[data-palette="rose"] {
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --accent-text: #e11d48;
+  --accent-soft: rgba(225, 29, 72, 0.1);
+}
+.dark[data-palette="rose"] {
+  --accent: #e11d48;
+  --accent-hover: #f43f5e;
+  --accent-text: #fb7185;
+  --accent-soft: rgba(244, 63, 94, 0.16);
+}
+
+:root[data-palette="cyan"] {
+  --accent: #0891b2;
+  --accent-hover: #0e7490;
+  --accent-text: #0891b2;
+  --accent-soft: rgba(8, 145, 178, 0.1);
+}
+.dark[data-palette="cyan"] {
+  --accent: #0891b2;
+  --accent-hover: #06b6d4;
+  --accent-text: #22d3ee;
+  --accent-soft: rgba(6, 182, 212, 0.16);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle ambient canvas so frosted glass panels reveal depth in light and dark modes */
+.workspace-ambient-bg {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 36rem at 12% -8%, var(--accent-soft), transparent 65%),
+    radial-gradient(52rem 32rem at 92% 108%, var(--accent-soft), transparent 65%);
+}
+
+.glass-panel {
+  background-color: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-color: rgba(203, 213, 225, 0.75);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 10px 30px -12px rgba(15, 23, 42, 0.08);
+}
+
+.dark .glass-panel {
+  background-color: rgba(15, 23, 42, 0.62);
+  border-color: rgba(51, 65, 85, 0.72);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 14px 36px -14px rgba(0, 0, 0, 0.45);
+}
+
+.glass-bar {
+  background-color: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.dark .glass-bar {
+  background-color: rgba(15, 23, 42, 0.72);
+}
+
+.glass-subtle {
+  background-color: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.dark .glass-subtle {
+  background-color: rgba(2, 6, 23, 0.48);
+}
+
+.workspace-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.4) transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.workspace-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb {
+  background-color: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(148, 163, 184, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
